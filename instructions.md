@@ -62,6 +62,8 @@ network you are currently on.
   interface, so they can connect to you. Leave it off if you only want outbound connections.
 - **Allowed Networks** limits the node to IPv4 or IPv6.
 
+If you publish the **Peer** interface through StartTunnel to keep your home IP private, send Flowee's outbound traffic through that tunnel too. Connections Flowee opens itself to other nodes otherwise leave through your home router, so those peers see your home IP. While Flowee routes its peer traffic through Tor, this doesn't apply. If you use the tunnel for another reason, such as a port your router can't forward, there is nothing to change.
+
 ### Other settings
 
 - **Node Settings** — the largest block the node will accept, and an optional read-only REST API.
@@ -72,11 +74,17 @@ network you are currently on.
 
 ### Maintenance
 
+Deleting the transaction index or test network data can take time on a large data directory; these actions wait for deletion to finish. All deletion actions report an error if deletion fails rather than reporting success.
+
 - **Node Info** shows the version, chain, peer count and sync progress at a glance.
 - **Reindex Blockchain** re-verifies every block you already have. Run it if the node reports a
   corrupt database. It takes hours.
 - **Delete Transaction Index** discards the index and rebuilds it on the next start.
 - **Delete Peer List** makes the node forget the peers it knows and find new ones.
+
+If the node stops, or stays at "The Flowee RPC interface is not ready", open the service **Logs**:
+the node's warnings and the reason for any fatal error are there. Restart Flowee, and run
+**Reindex Blockchain** if the log reports a corrupt database.
 
 ## Limitations
 

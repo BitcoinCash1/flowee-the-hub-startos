@@ -48,7 +48,7 @@ One image, **compiled from upstream source**.
 | ------------ | ----------------------------------------------------- |
 | `flowee-sub` | Both daemons and the oneshot — the one to `attach` to |
 
-**Upstream publishes neither binaries nor an image**, so the build downloads a source tarball. It is pinned by **both a version tag and the immutable commit that tag resolved to**, which move together — a tag alone would let the contents change underneath the pin.
+**Upstream publishes neither binaries nor an image**, so the build clones the source at a release tag and checks out the commit that tag resolved to. It is pinned by **both the tag and the commit**, which move together: git verifies the checkout against the commit hash, and the build fails if the tag no longer points to it.
 
 A oneshot runs first, marking the data directory `nodatacow`: block files are written sequentially and rewritten in place, which fragments badly under copy-on-write. It fails harmlessly on filesystems that have no such attribute.
 
@@ -56,11 +56,12 @@ A oneshot runs first, marking the data directory `nodatacow`: block files are wr
 
 ## Volume and Data Layout
 
-One volume.
+Two volumes: `main` holds the node, and `public` holds only what dependent services read.
 
-| Volume | Mount Point | Purpose                          |
-| ------ | ----------- | -------------------------------- |
-| `main` | `/data`     | The chain, the config, the index |
+| Volume   | Mount Point | Purpose                                           |
+| -------- | ----------- | ------------------------------------------------- |
+| `main`   | `/data`     | The chain, the config, the index                  |
+| `public` | —           | `rpc/rpc.json`, for dependents to mount read-only |
 
 | Path          | Written by  | Holds                           |
 | ------------- | ----------- | ------------------------------- |
@@ -75,14 +76,20 @@ One volume.
 
 ## File Models
 
-Two models.
+Four models.
 
-| File          | Format | Modelled                | Written by |
-| ------------- | ------ | ----------------------- | ---------- |
-| `flowee.conf` | INI    | Yes — `FileHelper.ini`  | Actions    |
-| `store.json`  | JSON   | Yes — `FileHelper.json` | Actions    |
+| File          | Format | Modelled                  | Written by                           |
+| ------------- | ------ | ------------------------- | ------------------------------------ |
+| `flowee.conf` | INI    | Yes — `FileHelper.ini`    | Actions                              |
+| `store.json`  | JSON   | Yes — `FileHelper.json`   | Actions                              |
+| `rpc.json`    | JSON   | Yes — `FileHelper.json`   | Init, from `store.json`              |
+| `logs.conf`   | Text   | Yes — `FileHelper.string` | Init, on install, update and restore |
 
 `flowee.conf` is the node's own configuration — network, peers, mempool policy, and the RPC credentials. The store holds what is not the node's: the selected network and the Tor switches.
+
+**`logs.conf` is what makes the node log at all.** Without one, the node reads `flowee.conf` as its log config, finds no log channels in it, and writes nothing — not even the reason for a fatal abort. The package writes a fixed one: warnings and errors (plus the node's legacy info messages, which include that abort reason) go to the service logs and to `hub.log` in the network's directory.
+
+**`rpc/rpc.json`** on the `public` volume is a copy of the store's `network` and `fullySynced`, kept current by an init handler that watches `store.json`. Dependents mount `public`'s `rpc/` read-only to learn the chain, so they never see `main` or its `.cookie`; their RPC login is the one each registers through Create Dependent Credential.
 
 **Credentials are hashed `rpcauth` entries, never a plaintext user and password**, and that is load-bearing rather than merely tidier. Leaving the password unset is what makes the node write a `.cookie` file — which is how this package's own command-line calls authenticate. Writing a plaintext password would break those _and_ cap the node at a single credential.
 
@@ -155,6 +162,8 @@ Removes previously generated credentials.
 
 ### Maintenance
 
+All three deletion actions report an error if the delete command fails. Transaction-index and test-network deletions have no time limit; deleting the peer list retains the 30-second limit.
+
 #### Reindex
 
 Rebuilds the node's indexes from the block files. Hours of work.
@@ -173,9 +182,9 @@ Removes a test network's directory. **Contained by design** — mainnet lives el
 
 ### Information
 
-#### Runtime Information
+#### Node Info
 
-Reports the node's chain, peers and version.
+Reports the node's version, peer count, chain, verified blocks against received headers, and sync progress, each in its own field.
 
 ### Hidden
 
@@ -219,7 +228,7 @@ The `main` volume is copied, with everything rebuildable excluded — `sdk.Backu
 
 **The exclusions are deliberately unanchored**, so they match inside a test network's subdirectory as well as at the root.
 
-What the backup keeps is what the network cannot give back: the configuration and the generated RPC credentials.
+What the backup keeps is what the network cannot give back: the configuration and the generated RPC credentials. The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
 **A restored node re-syncs from scratch, and re-indexes after that** — two passes, not one. It comes back with the same settings and the same credentials.
 
@@ -232,7 +241,7 @@ What the backup keeps is what the network cannot give back: the configuration an
 5. **Dependents must register their own credential**, since none can be read back out.
 6. **The node's ports are pinned to the mainnet pair on every network**, deliberately.
 7. **The indexer is a second full pass** over the chain, and it reports only through its log.
-8. **Built from a source tarball**, pinned by tag and commit; there is no upstream image to fall back on.
+8. **Built from a git checkout of the source**, pinned by tag and commit; there is no upstream image to fall back on.
 
 ---
 
@@ -244,7 +253,7 @@ What the backup keeps is what the network cannot give back: the configuration an
 
 ```yaml
 package_id: flowee # note: the repo is flowee-the-hub-startos
-image: built from ./Dockerfile # compiled from a Codeberg tarball, pinned by VERSION + COMMIT
+image: built from ./Dockerfile # compiled from a Codeberg git checkout, pinned by VERSION + COMMIT
 architectures:
   - x86_64
   - aarch64
@@ -252,9 +261,11 @@ subcontainers:
   - flowee-sub # both daemons and the nocow oneshot
 volumes:
   main: /data # test networks live in their own subdirectories; mainnet at the root
+  public: rpc/rpc.json for dependents; not backed up
 file_models:
   - flowee.conf # the node's own config; credentials are hashed rpcauth entries only
   - store.json # network selection and the Tor switches
+  - rpc.json # network and sync state, on public, for dependents
 startos_managed_env_vars: [] # configuration is flowee.conf plus computed CLI args
 dependencies:
   - tor # optional, kind: running, only while the SOCKS proxy is enabled
