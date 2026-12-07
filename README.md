@@ -76,15 +76,18 @@ Two volumes: `main` holds the node, and `public` holds only what dependent servi
 
 ## File Models
 
-Three models.
+Four models.
 
-| File          | Format | Modelled                | Written by              |
-| ------------- | ------ | ----------------------- | ----------------------- |
-| `flowee.conf` | INI    | Yes — `FileHelper.ini`  | Actions                 |
-| `store.json`  | JSON   | Yes — `FileHelper.json` | Actions                 |
-| `rpc.json`    | JSON   | Yes — `FileHelper.json` | Init, from `store.json` |
+| File          | Format | Modelled                  | Written by                           |
+| ------------- | ------ | ------------------------- | ------------------------------------ |
+| `flowee.conf` | INI    | Yes — `FileHelper.ini`    | Actions                              |
+| `store.json`  | JSON   | Yes — `FileHelper.json`   | Actions                              |
+| `rpc.json`    | JSON   | Yes — `FileHelper.json`   | Init, from `store.json`              |
+| `logs.conf`   | Text   | Yes — `FileHelper.string` | Init, on install, update and restore |
 
 `flowee.conf` is the node's own configuration — network, peers, mempool policy, and the RPC credentials. The store holds what is not the node's: the selected network and the Tor switches.
+
+**`logs.conf` is what makes the node log at all.** Without one, the node reads `flowee.conf` as its log config, finds no log channels in it, and writes nothing — not even the reason for a fatal abort. The package writes a fixed one: warnings and errors (plus the node's legacy info messages, which include that abort reason) go to the service logs and to `hub.log` in the network's directory.
 
 **`rpc/rpc.json`** on the `public` volume is a copy of the store's `network` and `fullySynced`, kept current by an init handler that watches `store.json`. Dependents mount `public`'s `rpc/` read-only to learn the chain, so they never see `main` or its `.cookie`; their RPC login is the one each registers through Create Dependent Credential.
 

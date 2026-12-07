@@ -82,6 +82,10 @@ Deleting the transaction index or test network data can take time on a large dat
 - **Delete Transaction Index** discards the index and rebuilds it on the next start.
 - **Delete Peer List** makes the node forget the peers it knows and find new ones.
 
+If the node stops, or stays at "The Flowee RPC interface is not ready", open the service **Logs**:
+the node's warnings and the reason for any fatal error are there. Restart Flowee, and run
+**Reindex Blockchain** if the log reports a corrupt database.
+
 ## Limitations
 
 - Flowee cannot use modern onion addresses, so it cannot accept inbound connections over Tor and
