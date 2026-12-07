@@ -8,38 +8,18 @@ import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 const ALLOW_DOWNGRADE = false
 
 export const current = VersionInfo.of({
-  version: '2026.5.2:14',
+  version: '2026.5.2:19',
   releaseNotes: {
-    en_US: `- Fixes the transaction indexer rebuilding its database from scratch on every restart — it was writing outside the service's data volume.
-- The node authenticates its own commands with a cookie, and RPC credentials for other apps are now stored hashed instead of in plaintext. Every credential you create works; previously only the first one did.
-- Tor is now an outbound proxy only, and off by default. The Hub predates v3 onion addresses, so onion inbound and onion-only peering are gone rather than left as settings that could never work.
-- Backups no longer copy the block files, the UTXO database or the transaction index; a restore rebuilds them.
-- Adds Spanish, German, Polish and French translations.
-- Internal updates (start-sdk 2.0).`,
-    es_ES: `- Corrige que el indexador de transacciones reconstruyera su base de datos desde cero en cada reinicio: escribía fuera del volumen de datos del servicio.
-- El nodo autentica sus propios comandos con una cookie y las credenciales RPC para otras aplicaciones se almacenan cifradas en lugar de en texto plano. Ahora funcionan todas las credenciales que crees; antes solo funcionaba la primera.
-- Tor pasa a ser únicamente un proxy de salida y está desactivado por defecto. El Hub es anterior a las direcciones onion v3, así que se han eliminado la entrada por onion y el modo solo-onion en lugar de dejarlos como opciones que nunca podrían funcionar.
-- Las copias de seguridad ya no incluyen los archivos de bloques, la base de datos UTXO ni el índice de transacciones; al restaurar se reconstruyen.
-- Añade traducciones al español, alemán, polaco y francés.
-- Actualizaciones internas (start-sdk 2.0).`,
-    de_DE: `- Behebt, dass der Transaktions-Indexer seine Datenbank bei jedem Neustart von Grund auf neu aufbaute — er schrieb außerhalb des Daten-Volumes des Dienstes.
-- Der Knoten authentifiziert seine eigenen Befehle über ein Cookie, und RPC-Zugangsdaten für andere Anwendungen werden nun gehasht statt im Klartext gespeichert. Alle angelegten Zugangsdaten funktionieren; zuvor nur die erste.
-- Tor dient jetzt ausschließlich als ausgehender Proxy und ist standardmäßig deaktiviert. Der Hub stammt aus der Zeit vor v3-Onion-Adressen, daher entfallen eingehende Onion-Verbindungen und der Nur-Onion-Modus, statt als Einstellungen zu bleiben, die nie funktionieren könnten.
-- Sicherungen enthalten weder Blockdateien noch UTXO-Datenbank oder Transaktionsindex; beim Wiederherstellen werden sie neu aufgebaut.
-- Ergänzt spanische, deutsche, polnische und französische Übersetzungen.
-- Interne Aktualisierungen (start-sdk 2.0).`,
-    pl_PL: `- Naprawia odbudowywanie bazy indeksera transakcji od zera przy każdym restarcie — zapisywał ją poza wolumenem danych usługi.
-- Węzeł uwierzytelnia własne polecenia plikiem cookie, a dane logowania RPC dla innych aplikacji są przechowywane w postaci skrótu zamiast jawnego tekstu. Działają wszystkie utworzone poświadczenia; wcześniej tylko pierwsze.
-- Tor służy teraz wyłącznie jako serwer proxy dla ruchu wychodzącego i jest domyślnie wyłączony. Hub powstał przed adresami onion v3, więc połączenia przychodzące przez onion i tryb tylko-onion zostały usunięte, zamiast pozostawać ustawieniami, które nigdy nie mogłyby działać.
-- Kopie zapasowe nie obejmują już plików bloków, bazy UTXO ani indeksu transakcji; przywracanie odbudowuje je.
-- Dodaje tłumaczenia na hiszpański, niemiecki, polski i francuski.
-- Aktualizacje wewnętrzne (start-sdk 2.0).`,
-    fr_FR: `- Corrige la reconstruction complète de la base de l'indexeur de transactions à chaque redémarrage : elle était écrite hors du volume de données du service.
-- Le nœud authentifie ses propres commandes par un cookie, et les identifiants RPC destinés à d'autres applications sont désormais stockés hachés plutôt qu'en clair. Tous les identifiants créés fonctionnent ; auparavant, seul le premier fonctionnait.
-- Tor n'est plus qu'un proxy sortant, désactivé par défaut. Le Hub est antérieur aux adresses onion v3 : les connexions entrantes par onion et le mode onion uniquement ont donc été retirés plutôt que laissés comme des réglages inopérants.
-- Les sauvegardes n'incluent plus les fichiers de blocs, la base UTXO ni l'index des transactions ; une restauration les reconstruit.
-- Ajoute les traductions espagnole, allemande, polonaise et française.
-- Mises à jour internes (start-sdk 2.0).`,
+    en_US:
+      'Services that use this node, such as Fulcrum BCH, BCH Explorer and the BCH mining pools, can now connect to it without access to its blockchain data, configuration or local RPC cookie, once they are updated too.',
+    es_ES:
+      'Los servicios que usan este nodo, como Fulcrum BCH, BCH Explorer y los pools de minería de BCH, ahora pueden conectarse a él sin acceso a sus datos de blockchain, su configuración ni su cookie RPC local, una vez que también se actualicen.',
+    de_DE:
+      'Dienste, die diesen Knoten nutzen, etwa Fulcrum BCH, BCH Explorer und die BCH-Mining-Pools, können sich jetzt ohne Zugriff auf seine Blockchain-Daten, seine Konfiguration oder sein lokales RPC-Cookie mit ihm verbinden, sobald sie ebenfalls aktualisiert sind.',
+    pl_PL:
+      'Usługi korzystające z tego węzła, takie jak Fulcrum BCH, BCH Explorer i pule wydobywcze BCH, mogą teraz łączyć się z nim bez dostępu do jego danych blockchaina, konfiguracji i lokalnego pliku cookie RPC, gdy również zostaną zaktualizowane.',
+    fr_FR:
+      'Les services qui utilisent ce nœud, comme Fulcrum BCH, BCH Explorer et les pools de minage BCH, peuvent désormais s’y connecter sans accès à ses données de blockchain, à sa configuration ni à son cookie RPC local, une fois mis à jour eux aussi.',
   },
   migrations: {
     up: async ({ effects }) => {},
