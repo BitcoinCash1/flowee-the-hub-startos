@@ -53,6 +53,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   if (flags.reindex) await storeJson.merge(effects, { reindex: false })
 
+  // Last block height the sync check saw change, for the stall check below.
+  const STALL_MS = 30 * 60_000
+  let lastBlocks = { height: -1, since: Date.now() }
+
   // Tor SOCKS over the bridge. With the 9050 fallback the address is stable
   // across tor install/update/uninstall, so this .const() does not restart the
   // node; an absent tor is just a refused connection.
@@ -168,6 +172,24 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return { message: i18n('Waiting for the node'), result: 'starting' }
 
           const percentage = (info.verificationprogress * 100).toFixed(2)
+
+          // A Hub that rejects a block on a database fault keeps its RPC up and
+          // its headers current, so without this it reads as "syncing" forever.
+          const now = Date.now()
+          if (info.blocks !== lastBlocks.height) {
+            lastBlocks = { height: info.blocks, since: now }
+          } else if (
+            info.headers - info.blocks > 2 &&
+            now - lastBlocks.since > STALL_MS
+          ) {
+            return {
+              message: i18n(
+                'Stopped at block ${height}: no new block validated for 30 minutes. Check the logs, and run Reindex Blockchain if they show a database error.',
+                { height: String(info.blocks) },
+              ),
+              result: 'failure',
+            }
+          }
 
           // The hub reports initialblockdownload purely as "the header chain is
           // more than 1000 blocks ahead", so it clears well before the last
