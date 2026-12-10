@@ -178,6 +178,7 @@ const dict = {
   'Transaction index at block ${indexed}': 141,
   'Transaction index is up to date': 142,
   'Building the transaction index — block ${indexed} of ${tip}': 143,
+  'Stopped at block ${height}: no new block validated for 30 minutes. Check the logs, and run Reindex Blockchain if they show a database error.': 147,
 } as const
 
 /**
