@@ -8,13 +8,13 @@ import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 const ALLOW_DOWNGRADE = false
 
 export const current = VersionInfo.of({
-  version: '2026.5.2:21',
+  version: '2026.5.2:22',
   releaseNotes: {
-    en_US: `- Blockchain Sync now reports a failure when the Hub has validated no new block for 30 minutes while newer headers are known. Before, a Hub that had stopped on a database error showed "Syncing" indefinitely. Check the logs and, if they show a database error, run Reindex Blockchain.`,
-    es_ES: `- Sincronización de la cadena ahora informa de un fallo cuando el Hub no ha validado ningún bloque nuevo en 30 minutos aunque conoce cabeceras más recientes. Antes, un Hub detenido por un error de base de datos mostraba "Sincronizando" indefinidamente. Revise los registros y, si muestran un error de base de datos, ejecute Reindexar la cadena de bloques.`,
-    de_DE: `- Blockchain-Synchronisation meldet jetzt einen Fehler, wenn der Hub 30 Minuten lang keinen neuen Block validiert hat, obwohl neuere Header bekannt sind. Zuvor zeigte ein Hub, der wegen eines Datenbankfehlers stehen geblieben war, unbegrenzt "Synchronisiere" an. Prüfen Sie die Protokolle und führen Sie bei einem Datenbankfehler Blockchain neu indizieren aus.`,
-    pl_PL: `- Synchronizacja łańcucha bloków zgłasza teraz błąd, gdy Hub od 30 minut nie zweryfikował nowego bloku, choć zna nowsze nagłówki. Wcześniej Hub zatrzymany przez błąd bazy danych bez końca pokazywał "Synchronizacja". Sprawdź logi i, jeśli pokazują błąd bazy danych, uruchom Przeindeksuj łańcuch bloków.`,
-    fr_FR: `- Synchronisation de la chaîne signale désormais un échec quand le Hub n'a validé aucun nouveau bloc depuis 30 minutes alors que des en-têtes plus récents sont connus. Auparavant, un Hub arrêté par une erreur de base de données affichait "Synchronisation" indéfiniment. Consultez les journaux et, s'ils indiquent une erreur de base de données, lancez Réindexer la chaîne de blocs.`,
+    en_US: `- Numeric values read from flowee.conf are now validated after conversion, so a hand-edited non-numeric value, Infinity or overflow falls back to unset instead of writing NaN back.`,
+    es_ES: `- Los valores numéricos leídos de flowee.conf ahora se validan tras la conversión, por lo que un valor no numérico editado a mano, Infinity o un desbordamiento vuelve a quedar sin definir en lugar de escribir NaN.`,
+    de_DE: `- Aus flowee.conf gelesene Zahlenwerte werden nach der Umwandlung geprüft, sodass ein von Hand eingetragener nicht-numerischer Wert, Infinity oder ein Überlauf verworfen wird, statt NaN zurückzuschreiben.`,
+    pl_PL: `- Wartości liczbowe odczytane z flowee.conf są teraz sprawdzane po konwersji, dzięki czemu ręcznie wpisana wartość nieliczbowa, Infinity lub przepełnienie jest pomijane zamiast zapisywać NaN.`,
+    fr_FR: `- Les valeurs numériques lues dans flowee.conf sont désormais validées après conversion, afin qu’une valeur non numérique modifiée à la main, Infinity ou un dépassement ne soit plus réécrit comme NaN.`,
   },
   migrations: {
     up: async ({ effects }) => {},
