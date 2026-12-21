@@ -22,6 +22,7 @@ const iniNumber = z
     z.string().transform(Number),
     z.number(),
   ])
+  .pipe(z.number())
   .optional()
   .catch(undefined)
 
