@@ -37,10 +37,22 @@ export const autoconfig = sdk.Action.withInput(
     const { torProxyAll, torIsolation, advertiseClearnetInbound, ...conf } =
       input
     await floweeConfFile.merge(effects, conf)
-    await storeJson.merge(effects, {
-      torProxyAll,
-      torIsolation,
-      advertiseClearnetInbound,
-    })
+
+    // A task prefill filters the form to the fields it provides, so the
+    // privacy switches it did not include are absent from input. Merging
+    // undefined values would reset them to the schema defaults.
+    const storePatch: {
+      torProxyAll?: boolean
+      torIsolation?: boolean
+      advertiseClearnetInbound?: boolean
+    } = {}
+    if ('torProxyAll' in input) storePatch.torProxyAll = torProxyAll
+    if ('torIsolation' in input) storePatch.torIsolation = torIsolation
+    if ('advertiseClearnetInbound' in input) {
+      storePatch.advertiseClearnetInbound = advertiseClearnetInbound
+    }
+    if (Object.keys(storePatch).length > 0) {
+      await storeJson.merge(effects, storePatch)
+    }
   },
 )
