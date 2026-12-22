@@ -1,3 +1,4 @@
+import { utils } from '@start9labs/start-sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { floweeConfFile } from './fileModels/flowee.conf'
 import { storeJson } from './fileModels/store.json'
@@ -53,17 +54,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   if (flags.reindex) await storeJson.merge(effects, { reindex: false })
 
-  // Tor SOCKS over the bridge. With the 9050 fallback the address is stable
-  // across tor install/update/uninstall, so this .const() does not restart the
-  // node; an absent tor is just a refused connection.
-  const torSocks = await sdk.host
-    .getBridgeAddress(effects, {
-      packageId: 'tor',
-      hostId: socksHostId,
-      internalPort: socksPort,
-      fallbackPort: socksPort,
-    })
-    .const()
+  // Tor SOCKS over the bridge; an absent tor is just a refused connection. Only
+  // the port is watched: the bridge host differs between the tor binding and
+  // the fallback, and that alone must not restart the node.
+  const torPort = await utils.Watchable.combine(
+    effects,
+    [
+      sdk.host.getBridgeAddress(effects, {
+        packageId: 'tor',
+        hostId: socksHostId,
+        internalPort: socksPort,
+        fallbackPort: socksPort,
+      }),
+    ],
+    ([address]) => new URL(`socks5://${address}`).port,
+  ).const()
+  // The hub refuses to start on a hostname in -proxy, so the host is the OS IP.
+  const torSocks = `${await sdk.getOsIp(effects)}:${torPort}`
 
   // Tracked dynamically for the health check, so tor coming and going does not
   // restart the node.
