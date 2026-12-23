@@ -230,7 +230,7 @@ The `main` volume is copied, with everything rebuildable excluded — `sdk.Backu
 
 What the backup keeps is what the network cannot give back: the configuration and the generated RPC credentials. The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
-**A restored node re-syncs from scratch, and re-indexes after that** — two passes, not one. It comes back with the same settings and the same credentials.
+**A restored node re-syncs from scratch, and re-indexes after that** — two passes, not one. It comes back with the same settings and the same credentials. The stored sync status is cleared on restore, so dependent services see the node as unsynced until it has caught up.
 
 ## Limitations and Differences
 

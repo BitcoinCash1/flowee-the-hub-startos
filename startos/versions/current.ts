@@ -8,13 +8,28 @@ import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 const ALLOW_DOWNGRADE = false
 
 export const current = VersionInfo.of({
-  version: '2026.5.2:22',
+  version: '2026.5.2:23',
   releaseNotes: {
-    en_US: `- Numeric values read from flowee.conf are now validated after conversion, so a hand-edited non-numeric value, Infinity or overflow falls back to unset instead of writing NaN back.`,
-    es_ES: `- Los valores numéricos leídos de flowee.conf ahora se validan tras la conversión, por lo que un valor no numérico editado a mano, Infinity o un desbordamiento vuelve a quedar sin definir en lugar de escribir NaN.`,
-    de_DE: `- Aus flowee.conf gelesene Zahlenwerte werden nach der Umwandlung geprüft, sodass ein von Hand eingetragener nicht-numerischer Wert, Infinity oder ein Überlauf verworfen wird, statt NaN zurückzuschreiben.`,
-    pl_PL: `- Wartości liczbowe odczytane z flowee.conf są teraz sprawdzane po konwersji, dzięki czemu ręcznie wpisana wartość nieliczbowa, Infinity lub przepełnienie jest pomijane zamiast zapisywać NaN.`,
-    fr_FR: `- Les valeurs numériques lues dans flowee.conf sont désormais validées après conversion, afin qu’une valeur non numérique modifiée à la main, Infinity ou un dépassement ne soit plus réécrit comme NaN.`,
+    en_US: `- Fix: after restoring a backup, services that depend on Flowee are no longer told it is synced before it has caught up.
+- Fix: letting another service configure Flowee no longer resets your Tor and public address settings.
+- Blockchain data and logs that older versions left in an existing backup are removed at the next backup.
+- Requires StartOS 0.4.3 or newer.`,
+    es_ES: `- Corrección: tras restaurar una copia de seguridad, los servicios que dependen de Flowee ya no lo ven como sincronizado antes de que se haya puesto al día.
+- Corrección: permitir que otro servicio configure Flowee ya no restablece sus ajustes de Tor y de dirección pública.
+- Los datos de la cadena de bloques y los registros que versiones anteriores dejaron en una copia existente se eliminan en la próxima copia.
+- Requiere StartOS 0.4.3 o posterior.`,
+    de_DE: `- Korrektur: Nach dem Wiederherstellen eines Backups gilt Flowee für abhängige Dienste nicht mehr als synchronisiert, bevor es aufgeholt hat.
+- Korrektur: Wenn ein anderer Dienst Flowee konfiguriert, werden Ihre Einstellungen für Tor und die öffentliche Adresse nicht mehr zurückgesetzt.
+- Blockchain-Daten und Protokolle, die ältere Versionen in einem bestehenden Backup hinterlassen haben, werden beim nächsten Backup entfernt.
+- Erfordert StartOS 0.4.3 oder neuer.`,
+    pl_PL: `- Poprawka: po przywróceniu kopii zapasowej usługi zależne od Flowee nie widzą go już jako zsynchronizowanego, zanim nadrobi zaległości.
+- Poprawka: konfigurowanie Flowee przez inną usługę nie resetuje już ustawień Tor i adresu publicznego.
+- Dane łańcucha bloków i dzienniki pozostawione w istniejącej kopii przez starsze wersje są usuwane przy następnej kopii.
+- Wymaga StartOS 0.4.3 lub nowszego.`,
+    fr_FR: `- Correction : après la restauration d’une sauvegarde, les services qui dépendent de Flowee ne le voient plus comme synchronisé avant qu’il ait rattrapé son retard.
+- Correction : laisser un autre service configurer Flowee ne réinitialise plus vos réglages Tor et d’adresse publique.
+- Les données de la blockchain et les journaux laissés dans une sauvegarde existante par d’anciennes versions sont supprimés à la prochaine sauvegarde.
+- Nécessite StartOS 0.4.3 ou plus récent.`,
   },
   migrations: {
     up: async ({ effects }) => {},
