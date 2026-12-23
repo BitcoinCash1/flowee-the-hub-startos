@@ -12,6 +12,8 @@ import {
   mainMounts,
   networkDir,
   networkFlag,
+  peerHostId,
+  peerInterfaceId,
   peerPort,
   rootDir,
   rpcPort,
@@ -22,6 +24,13 @@ import {
  * `AppDataLocation` for organization "flowee", application "indexer".
  */
 const indexerLog = '/root/.local/share/flowee/indexer/indexer.log'
+
+/**
+ * The last chipnet block Flowee 2026.05.2 accepts. The rules of the network's
+ * 15 November 2026 upgrade apply from the next one on, and this version does
+ * not have them, so it stops here for good.
+ */
+const lastChipnetBlock = 332_450
 
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
@@ -37,10 +46,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
       network: s.network,
       torProxyAll: s.torProxyAll,
       torIsolation: s.torIsolation,
+      advertiseClearnetInbound: s.advertiseClearnetInbound,
     }))
     .const(effects)
   if (!settings) throw new Error('No store')
-  const { network, torProxyAll, torIsolation } = settings
+  const { network, torProxyAll, torIsolation, advertiseClearnetInbound } =
+    settings
 
   const flags = await storeJson
     .read((s) => ({ reindex: s.reindex, fullySynced: s.fullySynced }))
@@ -51,8 +62,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
   if (!conf) throw new Error('No flowee.conf')
 
   const netFlag = networkFlag[network]
-
-  if (flags.reindex) await storeJson.merge(effects, { reindex: false })
 
   // Tor SOCKS over the bridge; an absent tor is just a refused connection. Only
   // the port is watched: the bridge host differs between the tor binding and
@@ -82,6 +91,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
     return { cancel: false }
   })
 
+  // The public addresses peers could dial. Onion addresses are deliberately
+  // absent: the hub understands only v2 onions and refuses to start if it is
+  // handed a v3 one.
+  const externalip = advertiseClearnetInbound
+    ? ((await sdk.host
+        .getOwn(effects, peerHostId, (host) =>
+          Object.values(host?.bindings ?? {})
+            .flatMap((b) => Object.values(b.interfaces))
+            .find((i) => i.id === peerInterfaceId)
+            ?.addressInfo.public.filter({ kind: 'ip' })
+            .format(),
+        )
+        .const()) ?? [])
+    : []
+
   const hubArgs = [
     `-conf=${rootDir}/flowee.conf`,
     `-datadir=${rootDir}`,
@@ -90,7 +114,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     `-proxyrandomize=${torIsolation ? 1 : 0}`,
     ...(torProxyAll ? [`-proxy=${torSocks}`] : []),
     ...(netFlag ? [netFlag] : []),
-    ...(flags.reindex ? ['-reindex'] : []),
+    // The ini library writes an IPv6 address in quotes, which the hub does not
+    // undo: it refuses to start with such an externalip, and never connects to
+    // such a peer.
+    ...externalip.map((ip) => `-externalip=${ip}`),
+    ...(conf.addnode ?? []).map((peer) => `-addnode=${peer}`),
   ]
 
   const nodeSub = sdk.SubContainer.of(
@@ -113,8 +141,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
     }
   }
 
-  const externalip = conf.raw?.externalip ?? []
-
   /**
    * ======================== Daemons ========================
    */
@@ -133,7 +159,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: nodeSub,
       exec: {
-        command: ['hub', ...hubArgs],
+        // Read again on every launch. With `fn`, a stop that arrives while the
+        // SDK launches the hub would not reach it.
+        get command(): [string, ...string[]] {
+          return ['hub', ...hubArgs, ...(flags.reindex ? ['-reindex'] : [])]
+        },
         sigtermTimeout: 300_000,
       },
       ready: {
@@ -165,14 +195,34 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addHealthCheck('sync-progress', {
       ready: {
         display: i18n('Blockchain Sync'),
-        trigger: sdk.trigger.statusTrigger(30_000, {
-          starting: 5_000,
-          failure: 5_000,
-        }),
+        trigger: sdk.trigger.statusTrigger(30_000, { starting: 5_000 }),
         fn: async () => {
           const info = await getBlockchainInfo()
           if (!info)
             return { message: i18n('Waiting for the node'), result: 'starting' }
+
+          // `-reindex` starts over on every launch. Once the RPC answers, the hub
+          // continues an unfinished reindex without it.
+          if (flags.reindex) {
+            await storeJson.merge(effects, { reindex: false })
+            flags.reindex = false
+          }
+
+          // `>=`, because a pool can mine blocks here that the network refuses
+          if (network === 'chipnet' && info.blocks >= lastChipnetBlock) {
+            // Mining pools warn when this is false
+            if (flags.fullySynced) {
+              await storeJson.merge(effects, { fullySynced: false })
+              flags.fullySynced = false
+            }
+            return {
+              message: i18n(
+                'Stopped at block ${height}: this Flowee version does not have the rules that Chipnet uses from the next block on. A reindex does not help.',
+                { height: String(lastChipnetBlock) },
+              ),
+              result: 'failure',
+            }
+          }
 
           const percentage = (info.verificationprogress * 100).toFixed(2)
 
@@ -280,7 +330,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         display: i18n('Clearnet'),
         fn: () => ({
           result: 'success',
-          message: externalip.some((ip) => !!ip)
+          message: externalip.length
             ? i18n('Inbound and outbound connections')
             : i18n(
                 'Outbound only. Advertise a public address to enable inbound.',

@@ -53,7 +53,6 @@ export const shape = z.looseObject({
   maxconnections: iniNumber,
   addnode: iniStringArray,
   onlynet: iniStringArray,
-  externalip: iniStringArray,
   port: iniNumber,
   maxreceivebuffer: iniNumber,
   maxsendbuffer: iniNumber,
@@ -96,9 +95,19 @@ function stringifyPrimitives(a: unknown): unknown {
     )
   } else if (typeof a === 'boolean') {
     return a ? 1 : 0
+  } else if (typeof a === 'number' && a > 0 && a < 0.000001) {
+    // JavaScript prints these as 5e-7, which the hub refuses as an amount.
+    return a.toFixed(8)
   }
   return a
 }
+
+/**
+ * The hub refuses to start with a relay fee of 0, which older releases could
+ * save, and with one that has more than 8 decimals.
+ */
+const relayFee = (fee: number | null | undefined) =>
+  Number(Math.max(fee ?? 0, 0).toFixed(8)) || undefined
 
 const { InputSpec, Value, List } = sdk
 
@@ -245,10 +254,12 @@ export const fullConfigSpec = InputSpec.of({
   }),
   minrelaytxfee: Value.number({
     name: i18n('Minimum Relay Fee'),
-    description: i18n('Fee rate below which transactions are not relayed.'),
+    description: i18n(
+      'Fee rate below which transactions are not relayed. Must be above 0; Flowee refuses to start with 0.',
+    ),
     required: false,
     default: null,
-    min: 0,
+    min: 0.00000001,
     max: null,
     integer: false,
     units: 'BCH/kB',
@@ -336,7 +347,7 @@ function fileToForm(
     maxreceivebuffer,
     maxsendbuffer,
     maxmempool,
-    minrelaytxfee,
+    minrelaytxfee: relayFee(minrelaytxfee),
     mempoolexpiry,
     maxorphantx,
     blocksizeacceptlimit,
@@ -375,15 +386,11 @@ function formToFile(
     ...raw,
     rpcuser: undefined,
     rpcpassword: undefined,
-    // Both are owned elsewhere — rpcauth by the credential actions, externalip
-    // by watchHosts — and only pass through here, but a partial `raw` types
-    // their entries as possibly absent. An onion address is dropped on the way
-    // through: the Hub's parser predates v3, and one in externalip fails
-    // validation and aborts startup.
+    // Owned by the credential actions and only passes through here, but a
+    // partial `raw` types its entries as possibly absent.
     rpcauth: raw?.rpcauth?.filter((a): a is string => !!a),
-    externalip: raw?.externalip?.filter(
-      (a): a is string => !!a && !a.includes('.onion'),
-    ),
+    // A daemon argument, see main. Clear what older versions wrote.
+    externalip: undefined,
     server: true,
     listen: true,
     rpcbind: '0.0.0.0',
@@ -407,7 +414,7 @@ function formToFile(
     maxreceivebuffer: maxreceivebuffer ?? undefined,
     maxsendbuffer: maxsendbuffer ?? undefined,
     maxmempool: maxmempool ?? undefined,
-    minrelaytxfee: minrelaytxfee ?? undefined,
+    minrelaytxfee: relayFee(minrelaytxfee),
     mempoolexpiry: mempoolexpiry ?? undefined,
     maxorphantx: maxorphantx ?? undefined,
     blocksizeacceptlimit: blocksizeacceptlimit ?? undefined,

@@ -6,7 +6,6 @@ import { sdk } from '../sdk'
 import { versionGraph } from '../versions'
 import { publishRpc } from './publishRpc'
 import { seedFiles } from './seedFiles'
-import { watchHosts } from './watchHosts'
 
 export const init = sdk.setupInit(
   restoreInit,
@@ -16,7 +15,6 @@ export const init = sdk.setupInit(
   setInterfaces,
   actions,
   dependencies,
-  watchHosts,
 )
 
 export const uninit = sdk.setupUninit(versionGraph)

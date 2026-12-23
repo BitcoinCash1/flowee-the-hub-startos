@@ -67,7 +67,7 @@ export const generateRpcCredential = sdk.Action.withInput(
       version: '1',
       title: i18n('Credential Created'),
       message: i18n(
-        'Save this password now — only a hash of it is kept, so it cannot be shown again. Restart Flowee for the new credential to take effect.',
+        'Save this password now — only a hash of it is kept, so it cannot be shown again. If Flowee is running, it restarts by itself to accept it.',
       ),
       result: {
         type: 'single',

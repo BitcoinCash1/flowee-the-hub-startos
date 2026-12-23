@@ -43,7 +43,7 @@ const dict = {
   'Nothing Selected': 28,
   'No credentials were deleted.': 29,
   'Credentials Deleted': 30,
-  'Restart Flowee to stop accepting the deleted credentials.': 31,
+  'If Flowee is running, it restarts by itself and then refuses the deleted credentials.': 31,
 
   // actions/credentials/dependentCredential.ts
   'Create RPC Credential For A Dependent': 32,
@@ -57,12 +57,12 @@ const dict = {
   'Username Already Taken': 40,
   'A credential for ${username} already exists.': 41,
   'Credential Created': 42,
-  'Restart Flowee for the new credential to take effect.': 43,
+  'If Flowee is running, it restarts by itself to accept the new credential.': 43,
 
   // actions/credentials/generateCredential.ts
   'Generate RPC Credential': 44,
   'Create a username and password an external wallet or explorer can use to reach the JSON-RPC interface. The password is shown once and never stored, so save it before closing the result.': 45,
-  'Save this password now — only a hash of it is kept, so it cannot be shown again. Restart Flowee for the new credential to take effect.': 46,
+  'Save this password now — only a hash of it is kept, so it cannot be shown again. If Flowee is running, it restarts by itself to accept it.': 46,
 
   // actions/deletePeerList.ts
   'Delete Peer List': 47,
@@ -133,7 +133,7 @@ const dict = {
   'Max Mempool Size': 101,
   'Memory the mempool may use before it evicts entries.': 102,
   'Minimum Relay Fee': 103,
-  'Fee rate below which transactions are not relayed.': 104,
+  'Fee rate below which transactions are not relayed. Must be above 0; Flowee refuses to start with 0.': 104,
   'Mempool Expiry': 105,
   'How long an unconfirmed transaction stays in the mempool.': 106,
   'Max Orphan Transactions': 107,
@@ -178,6 +178,7 @@ const dict = {
   'Transaction index at block ${indexed}': 141,
   'Transaction index is up to date': 142,
   'Building the transaction index — block ${indexed} of ${tip}': 143,
+  'Stopped at block ${height}: this Flowee version does not have the rules that Chipnet uses from the next block on. A reindex does not help.': 147,
 } as const
 
 /**
