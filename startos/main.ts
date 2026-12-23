@@ -1,3 +1,4 @@
+import { utils } from '@start9labs/start-sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { floweeConfFile } from './fileModels/flowee.conf'
 import { storeJson } from './fileModels/store.json'
@@ -21,6 +22,13 @@ import {
  * `AppDataLocation` for organization "flowee", application "indexer".
  */
 const indexerLog = '/root/.local/share/flowee/indexer/indexer.log'
+
+/**
+ * The last chipnet block Flowee 2026.05.2 accepts. The rules of the network's
+ * 15 November 2026 upgrade apply from the next one on, and this version does
+ * not have them, so it stops here for good.
+ */
+const lastChipnetBlock = 332_450
 
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
@@ -57,17 +65,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const STALL_MS = 30 * 60_000
   let lastBlocks = { height: -1, since: Date.now() }
 
-  // Tor SOCKS over the bridge. With the 9050 fallback the address is stable
-  // across tor install/update/uninstall, so this .const() does not restart the
-  // node; an absent tor is just a refused connection.
-  const torSocks = await sdk.host
-    .getBridgeAddress(effects, {
-      packageId: 'tor',
-      hostId: socksHostId,
-      internalPort: socksPort,
-      fallbackPort: socksPort,
-    })
-    .const()
+  // Tor SOCKS over the bridge; an absent tor is just a refused connection. Only
+  // the port is watched: the bridge host differs between the tor binding and
+  // the fallback, and that alone must not restart the node.
+  const torPort = await utils.Watchable.combine(
+    effects,
+    [
+      sdk.host.getBridgeAddress(effects, {
+        packageId: 'tor',
+        hostId: socksHostId,
+        internalPort: socksPort,
+        fallbackPort: socksPort,
+      }),
+    ],
+    ([address]) => new URL(`socks5://${address}`).port,
+  ).const()
+  // The hub refuses to start on a hostname in -proxy, so the host is the OS IP.
+  const torSocks = `${await sdk.getOsIp(effects)}:${torPort}`
 
   // Tracked dynamically for the health check, so tor coming and going does not
   // restart the node.
@@ -87,8 +101,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     `-proxyrandomize=${torIsolation ? 1 : 0}`,
     ...(torProxyAll ? [`-proxy=${torSocks}`] : []),
     ...(netFlag ? [netFlag] : []),
-    ...(flags.reindex ? ['-reindex'] : []),
   ]
+
+  // Only for the first launch. The SDK launches the hub again with the same
+  // command whenever it exits, and with this one it would wipe the index and
+  // start over. The hub continues an unfinished reindex without it.
+  let rebuildArgs = flags.reindex ? ['-reindex'] : []
 
   const nodeSub = sdk.SubContainer.of(
     effects,
@@ -130,8 +148,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: nodeSub,
       exec: {
-        command: ['hub', ...hubArgs],
-        sigtermTimeout: 300_000,
+        fn: async () => {
+          const args = [...hubArgs, ...rebuildArgs]
+          rebuildArgs = []
+          return { command: ['hub', ...args], sigtermTimeout: 300_000 }
+        },
       },
       ready: {
         display: 'RPC',
@@ -170,6 +191,15 @@ export const main = sdk.setupMain(async ({ effects }) => {
           const info = await getBlockchainInfo()
           if (!info)
             return { message: i18n('Waiting for the node'), result: 'starting' }
+
+          if (network === 'chipnet' && info.blocks === lastChipnetBlock)
+            return {
+              message: i18n(
+                'Stopped at block ${height}: this Flowee version does not have the rules that Chipnet uses from the next block on. A reindex does not help.',
+                { height: String(info.blocks) },
+              ),
+              result: 'failure',
+            }
 
           const percentage = (info.verificationprogress * 100).toFixed(2)
 

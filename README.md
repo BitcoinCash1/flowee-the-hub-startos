@@ -144,7 +144,7 @@ Chooses which chain the node runs on. Each has its own directory, so switching d
 
 #### Node Settings, Peer Settings, Mempool Settings
 
-The node's own knobs, split by subject.
+The node's own knobs, split by subject. The minimum relay fee must be above 0: the Hub refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as unset. It also refuses exponents, so a fee below 0.000001 is written out in full (`0.00000050`, not `5e-7`).
 
 - **Cost:** the service restarts — the node reads its configuration only at start.
 
@@ -166,7 +166,7 @@ All three deletion actions report an error if the delete command fails. Transact
 
 #### Reindex
 
-Rebuilds the node's indexes from the block files. Hours of work.
+Rebuilds the node's indexes from the block files. Hours of work. Only the first launch after the action gets `-reindex`; if the Hub exits during the rebuild, the next launch continues it.
 
 #### Delete Transaction Index
 
@@ -230,7 +230,7 @@ The `main` volume is copied, with everything rebuildable excluded — `sdk.Backu
 
 What the backup keeps is what the network cannot give back: the configuration and the generated RPC credentials. The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
-**A restored node re-syncs from scratch, and re-indexes after that** — two passes, not one. It comes back with the same settings and the same credentials.
+**A restored node re-syncs from scratch, and re-indexes after that** — two passes, not one. It comes back with the same settings and the same credentials. The stored sync status is cleared on restore, so dependent services see the node as unsynced until it has caught up.
 
 ## Limitations and Differences
 
@@ -242,6 +242,7 @@ What the backup keeps is what the network cannot give back: the configuration an
 6. **The node's ports are pinned to the mainnet pair on every network**, deliberately.
 7. **The indexer is a second full pass** over the chain, and it reports only through its log.
 8. **Built from a git checkout of the source**, pinned by tag and commit; there is no upstream image to fall back on.
+9. **On Chipnet, the node stops at block 332,450.** Flowee 2026.05.2 has no rules for the upgrade that activated there on 15 November 2026 and refuses the next block with `bad-diffbits`. "Blockchain Sync" says so. A reindex stops at the same block, and after one the node can fail to start with a database error. Mainnet gets the same rules on 15 May 2027, so the package needs a newer Flowee release by then.
 
 ---
 

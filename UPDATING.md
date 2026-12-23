@@ -33,3 +33,6 @@ For an annotated tag the listing has two lines; take the commit from the one end
    from the month — upstream `2026.05.2` is ExVer `2026.5.2`.
 3. A compile failure after a bump usually means a new dependency, which goes in the builder stage
    of `Dockerfile`.
+4. If the release has the rules of the network upgrade that activated on Chipnet on 15 November 2026,
+   remove `lastChipnetBlock` and its message from `startos/main.ts`, and the Chipnet limitation from
+   `README.md` and `instructions.md`.

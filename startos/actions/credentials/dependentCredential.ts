@@ -76,7 +76,9 @@ export const createDependentCredential = sdk.Action.withInput(
     return {
       version: '1',
       title: i18n('Credential Created'),
-      message: i18n('Restart Flowee for the new credential to take effect.'),
+      message: i18n(
+        'If Flowee is running, it restarts by itself to accept the new credential.',
+      ),
       result: null,
     }
   },
