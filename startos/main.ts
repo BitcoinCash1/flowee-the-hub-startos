@@ -23,6 +23,13 @@ import {
  */
 const indexerLog = '/root/.local/share/flowee/indexer/indexer.log'
 
+/**
+ * The last chipnet block Flowee 2026.05.2 accepts. The rules of the network's
+ * 15 November 2026 upgrade apply from the next one on, and this version does
+ * not have them, so it stops here for good.
+ */
+const lastChipnetBlock = 332_450
+
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
    * ======================== Setup ========================
@@ -94,8 +101,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     `-proxyrandomize=${torIsolation ? 1 : 0}`,
     ...(torProxyAll ? [`-proxy=${torSocks}`] : []),
     ...(netFlag ? [netFlag] : []),
-    ...(flags.reindex ? ['-reindex'] : []),
   ]
+
+  // Only for the first launch. The SDK launches the hub again with the same
+  // command whenever it exits, and with this one it would wipe the index and
+  // start over. The hub continues an unfinished reindex without it.
+  let rebuildArgs = flags.reindex ? ['-reindex'] : []
 
   const nodeSub = sdk.SubContainer.of(
     effects,
@@ -137,8 +148,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: nodeSub,
       exec: {
-        command: ['hub', ...hubArgs],
-        sigtermTimeout: 300_000,
+        fn: async () => {
+          const args = [...hubArgs, ...rebuildArgs]
+          rebuildArgs = []
+          return { command: ['hub', ...args], sigtermTimeout: 300_000 }
+        },
       },
       ready: {
         display: 'RPC',
@@ -177,6 +191,15 @@ export const main = sdk.setupMain(async ({ effects }) => {
           const info = await getBlockchainInfo()
           if (!info)
             return { message: i18n('Waiting for the node'), result: 'starting' }
+
+          if (network === 'chipnet' && info.blocks === lastChipnetBlock)
+            return {
+              message: i18n(
+                'Stopped at block ${height}: this Flowee version does not have the rules that Chipnet uses from the next block on. A reindex does not help.',
+                { height: String(info.blocks) },
+              ),
+              result: 'failure',
+            }
 
           const percentage = (info.verificationprogress * 100).toFixed(2)
 

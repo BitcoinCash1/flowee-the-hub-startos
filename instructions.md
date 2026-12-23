@@ -32,12 +32,12 @@ You will get a notification when the chain is fully synced.
 ### Connecting a wallet or explorer
 
 Run **Generate RPC Credential**, give it a username, and Flowee returns the password. **Save it
-before you close the result** — only a hash is kept, so it cannot be shown again. Restart Flowee
-for the new credential to work, then point your wallet at the RPC interface with that username and
-password.
+before you close the result** — only a hash is kept, so it cannot be shown again. If Flowee is
+running, it restarts by itself to accept the new credential. Then point your wallet at the RPC
+interface with that username and password.
 
-**Delete RPC Credentials** revokes credentials you no longer want; the change takes effect at the
-next restart.
+**Delete RPC Credentials** revokes credentials you no longer want. If Flowee is running, it restarts
+by itself and then refuses them.
 
 Other StartOS services that depend on Flowee set their own credentials up automatically.
 
@@ -92,5 +92,8 @@ the node's warnings and the reason for any fatal error are there. Restart Flowee
   cannot connect to onion peers. Tor is useful here only for hiding your IP address on outbound
   connections.
 - Flowee always stores the full chain — there is no pruned mode.
+- On Chipnet, this Flowee version stops at block 332450, because it does not have the rules that
+  network has used since November 2026. **Reindex Blockchain** does not help: it stops at the same
+  block, and Flowee may then fail to start again with a database error.
 - Backups keep your configuration and credentials but not the chain data or the transaction index.
   After a restore, Flowee syncs again from the network.

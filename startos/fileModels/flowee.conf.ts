@@ -96,6 +96,9 @@ function stringifyPrimitives(a: unknown): unknown {
     )
   } else if (typeof a === 'boolean') {
     return a ? 1 : 0
+  } else if (typeof a === 'number' && a > 0 && a < 0.000001) {
+    // JavaScript prints these as 5e-7, which the hub refuses as an amount.
+    return a.toFixed(8)
   }
   return a
 }
@@ -245,10 +248,12 @@ export const fullConfigSpec = InputSpec.of({
   }),
   minrelaytxfee: Value.number({
     name: i18n('Minimum Relay Fee'),
-    description: i18n('Fee rate below which transactions are not relayed.'),
+    description: i18n(
+      'Fee rate below which transactions are not relayed. Must be above 0; Flowee refuses to start with 0.',
+    ),
     required: false,
     default: null,
-    min: 0,
+    min: 0.00000001,
     max: null,
     integer: false,
     units: 'BCH/kB',
@@ -336,7 +341,8 @@ function fileToForm(
     maxreceivebuffer,
     maxsendbuffer,
     maxmempool,
-    minrelaytxfee,
+    // Older releases could save 0, which the form now rejects.
+    minrelaytxfee: minrelaytxfee || undefined,
     mempoolexpiry,
     maxorphantx,
     blocksizeacceptlimit,
