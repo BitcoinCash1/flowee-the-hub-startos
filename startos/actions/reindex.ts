@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
@@ -19,7 +20,7 @@ export const reindex = sdk.Action.withoutInput(
   }),
 
   async ({ effects }) => {
-    await storeJson.merge(effects, { reindex: true, fullySynced: false })
+    await storeJson.merge(effects, { reindex: randomUUID(), fullySynced: false })
     await effects.restart()
     return null
   },
