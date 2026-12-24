@@ -20,7 +20,10 @@ export const reindex = sdk.Action.withoutInput(
   }),
 
   async ({ effects }) => {
-    await storeJson.merge(effects, { reindex: randomUUID(), fullySynced: false })
+    await storeJson.merge(effects, {
+      reindex: randomUUID(),
+      fullySynced: false,
+    })
     await effects.restart()
     return null
   },
