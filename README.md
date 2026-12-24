@@ -68,8 +68,8 @@ Two volumes: `main` holds the node, and `public` holds only what dependent servi
 | `blocks/`     | The node    | The block files                 |
 | `unspent/`    | The node    | The UTXO set                    |
 | `txindex/`    | The indexer | The transaction lookup database |
-| `flowee.conf` | Actions     | The node configuration          |
-| `store.json`  | Actions     | The package's own settings      |
+| `flowee.conf` | The package | The node configuration          |
+| `store.json`  | The package | The package's own settings      |
 | `.cookie`     | The node    | The per-run RPC credential      |
 
 **Each test network gets its own subdirectory**, as the node itself arranges — mainnet lives at the root. That is why switching networks does not mix chains, and why deleting one test network's data is a contained operation.
@@ -80,8 +80,8 @@ Four models.
 
 | File          | Format | Modelled                  | Written by                           |
 | ------------- | ------ | ------------------------- | ------------------------------------ |
-| `flowee.conf` | INI    | Yes — `FileHelper.ini`    | Actions                              |
-| `store.json`  | JSON   | Yes — `FileHelper.json`   | Actions                              |
+| `flowee.conf` | INI    | Yes — `FileHelper.ini`    | Init and actions                     |
+| `store.json`  | JSON   | Yes — `FileHelper.json`   | Init, actions, and `main`            |
 | `rpc.json`    | JSON   | Yes — `FileHelper.json`   | Init, from `store.json`              |
 | `logs.conf`   | Text   | Yes — `FileHelper.string` | Init, on install, update and restore |
 
@@ -93,7 +93,7 @@ Four models.
 
 **Credentials are hashed `rpcauth` entries, never a plaintext user and password**, and that is load-bearing rather than merely tidier. Leaving the password unset is what makes the node write a `.cookie` file — which is how this package's own command-line calls authenticate. Writing a plaintext password would break those _and_ cap the node at a single credential.
 
-**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies).
+**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies). The package passes them as arguments, and the peers under **Add Peers** too: the INI library writes an IPv6 address in quotes, which the Hub does not undo.
 
 ## Dependencies
 
@@ -144,7 +144,7 @@ Chooses which chain the node runs on. Each has its own directory, so switching d
 
 #### Node Settings, Peer Settings, Mempool Settings
 
-The node's own knobs, split by subject. The minimum relay fee must be above 0: the Hub refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as unset. It also refuses exponents, so a fee below 0.000001 is written out in full (`0.00000050`, not `5e-7`).
+The node's own knobs, split by subject. The minimum relay fee must be above 0: the Hub refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as unset. It also refuses exponents and more than 8 decimals, so the fee is rounded to 8 decimals and written out in full (`0.00000050`, not `5e-7`).
 
 - **Cost:** the service restarts — the node reads its configuration only at start.
 
@@ -166,7 +166,7 @@ All three deletion actions report an error if the delete command fails. Transact
 
 #### Reindex
 
-Rebuilds the node's indexes from the block files. Hours of work. Only the first launch after the action gets `-reindex`; if the Hub exits during the rebuild, the next launch continues it.
+Rebuilds the node's indexes from the block files. Hours of work. A launch gets `-reindex` only until the Hub's RPC answers; from then on the Hub continues an unfinished reindex by itself after a stop or a crash.
 
 #### Delete Transaction Index
 
