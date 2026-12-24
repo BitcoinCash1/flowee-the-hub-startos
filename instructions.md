@@ -92,8 +92,8 @@ the node's warnings and the reason for any fatal error are there. Restart Flowee
   cannot connect to onion peers. Tor is useful here only for hiding your IP address on outbound
   connections.
 - Flowee always stores the full chain — there is no pruned mode.
-- On Chipnet, this Flowee version stops at block 332450, because it does not have the rules that
-  network has used since November 2026. **Reindex Blockchain** does not help: it stops at the same
-  block, and Flowee may then fail to start again with a database error.
+- On Chipnet, this Flowee version stops at block 332450, because it does not have the rules Chipnet
+  has used since November 2026. **Reindex Blockchain** does not help: it stops at the same block, and
+  Flowee may then fail to start again with a database error.
 - Backups keep your configuration and credentials but not the chain data or the transaction index.
   After a restore, Flowee syncs again from the network.
