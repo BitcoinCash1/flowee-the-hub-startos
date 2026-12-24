@@ -161,7 +161,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
       return { ...current, fullySynced }
     })
     if (notify && !signal.aborted) {
-      await sdk.notification
+      // Notification delivery never gates the sync check.
+      void sdk.notification
         .create(effects, {
           level: 'success',
           title: i18n('Sync Complete'),

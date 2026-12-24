@@ -140,7 +140,7 @@ Chooses which chain the node runs on. Each has its own directory, so switching d
 
 #### Node Settings, Peer Settings, Mempool Settings
 
-The node's own knobs, split by subject. The Hub accepts a positive relay fee with at most 10 whole digits and 8 decimals. The package writes the fee rounded to 8 decimals (`0.00000050`, not `5e-7`). A saved fee that rounds to zero or exceeds the Hub's range reads as unset.
+The node's own knobs, split by subject. The minimum relay fee must be positive and at most 9,223.37203685 BCH/kB to avoid overflow in the Hub's fee calculations. The package writes the fee rounded to 8 decimals (`0.00000050`, not `5e-7`). A saved fee that rounds to zero or exceeds the limit reads as unset.
 
 - **Cost:** the service restarts — the node reads its configuration only at start.
 

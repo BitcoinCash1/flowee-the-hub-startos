@@ -103,8 +103,8 @@ function stringifyPrimitives(a: unknown): unknown {
 
 const relayFeeDecimals = 8
 const minRelayFee = 10 ** -relayFeeDecimals
-// The largest Number below Flowee's ten-whole-digit limit.
-const maxRelayFee = 9_999_999_999.999998
+// Flowee multiplies the relay fee for a 1 MB transaction by 10,000 in int64_t.
+const maxRelayFee = 9_223.37203685
 
 function formatRelayFee(fee: number | null | undefined): string | undefined {
   if (fee == null || fee > maxRelayFee) return undefined
