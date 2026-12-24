@@ -80,7 +80,7 @@ Four models.
 
 | File          | Format | Modelled                  | Written by                           |
 | ------------- | ------ | ------------------------- | ------------------------------------ |
-| `flowee.conf` | INI    | Yes — `FileHelper.ini`    | Init and actions                     |
+| `flowee.conf` | INI    | Yes — `FileHelper.raw`    | Init and actions                     |
 | `store.json`  | JSON   | Yes — `FileHelper.json`   | Init, actions, and `main`            |
 | `rpc.json`    | JSON   | Yes — `FileHelper.json`   | Init, from `store.json`              |
 | `logs.conf`   | Text   | Yes — `FileHelper.string` | Init, on install, update and restore |
@@ -93,7 +93,7 @@ Four models.
 
 **Credentials are hashed `rpcauth` entries, never a plaintext user and password**, and that is load-bearing rather than merely tidier. Leaving the password unset is what makes the node write a `.cookie` file — which is how this package's own command-line calls authenticate. Writing a plaintext password would break those _and_ cap the node at a single credential.
 
-**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies). The package passes them as arguments, and the peers under **Add Peers** too: the INI library writes an IPv6 address in quotes, which the Hub does not undo.
+**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies). The package passes them as arguments. Peers under **Add Peers** go in `flowee.conf`, without quotes around bracketed IPv6 addresses.
 
 ## Dependencies
 
@@ -144,7 +144,7 @@ Chooses which chain the node runs on. Each has its own directory, so switching d
 
 #### Node Settings, Peer Settings, Mempool Settings
 
-The node's own knobs, split by subject. The minimum relay fee must be above 0: the Hub refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as unset. It also refuses exponents and more than 8 decimals, so the fee is rounded to 8 decimals and written out in full (`0.00000050`, not `5e-7`).
+The node's own knobs, split by subject. The minimum relay fee must be positive and at most 9,223.37203685 BCH/kB to avoid overflow in the Hub's fee calculations. The package writes the fee rounded to 8 decimals (`0.00000050`, not `5e-7`). A saved fee that rounds to zero or exceeds the limit reads as unset.
 
 - **Cost:** the service restarts — the node reads its configuration only at start.
 
@@ -166,7 +166,7 @@ All three deletion actions report an error if the delete command fails. Transact
 
 #### Reindex
 
-Rebuilds the node's indexes from the block files. Hours of work. A launch gets `-reindex` only until the Hub's RPC answers; from then on the Hub continues an unfinished reindex by itself after a stop or a crash.
+Rebuilds the node's indexes from the block files. Hours of work. The first successful RPC readiness probe acknowledges that launch's reindex request. Later launches omit `-reindex` unless a new request is pending; the Hub resumes unfinished work by itself.
 
 #### Delete Transaction Index
 

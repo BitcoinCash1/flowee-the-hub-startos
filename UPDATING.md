@@ -36,3 +36,5 @@ For an annotated tag the listing has two lines; take the commit from the one end
 4. If the release has the rules of the network upgrade that activated on Chipnet on 15 November 2026,
    remove `lastChipnetBlock` and its message from `startos/main.ts`, and the Chipnet limitation from
    `README.md` and `instructions.md`.
+5. If `MAX_TX_SIZE` or `RejectAbsurdFeeTx` changes, recheck `maxRelayFee` in
+   `startos/fileModels/flowee.conf.ts`.
