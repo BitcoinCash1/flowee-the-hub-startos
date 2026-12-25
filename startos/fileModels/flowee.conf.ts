@@ -450,6 +450,10 @@ export const floweeConfFile = FileHelper.raw<typeof fullConfigSpec._PARTIAL>(
       stringifyIni(settings, iniOptions)
     )
   },
-  (source) => fileToForm(shape.parse(parseIni(source, iniOptions))),
+  // The ini library makes a section an object without a prototype, and the SDK
+  // never takes two of those for equal. The service would restart whenever
+  // something touches the file, as chattr in the nocow step does.
+  (source) =>
+    fileToForm(shape.parse(structuredClone(parseIni(source, iniOptions)))),
   (input) => fullConfigSpec.partialValidator.parse(input),
 )
