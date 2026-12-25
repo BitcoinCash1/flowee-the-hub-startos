@@ -8,28 +8,23 @@ import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 const ALLOW_DOWNGRADE = false
 
 export const current = VersionInfo.of({
-  version: '2026.5.2:24',
+  version: '2026.5.2:25',
   releaseNotes: {
-    en_US: `- Fix: a crash right after you start Reindex Blockchain no longer keeps Flowee from starting.
-- Fix: a Minimum Relay Fee with more than 8 decimals no longer stops Flowee from starting.
-- Fix: with Advertise Public Address on, a public IPv6 address no longer stops Flowee from starting. IPv6 peers under Add Peers now work too.
-- On Chipnet, mining pools that use this Flowee now warn that it is not synced.`,
-    es_ES: `- Corrección: si Flowee falla justo después de iniciar Reindexar la cadena de bloques, ya no deja de arrancar.
-- Corrección: una Comisión mínima de retransmisión con más de 8 decimales ya no impide que Flowee se inicie.
-- Corrección: con Anunciar dirección pública activado, una dirección IPv6 pública ya no impide que Flowee se inicie. Los pares IPv6 en Añadir pares ahora también funcionan.
-- En Chipnet, los pools de minería que usan este Flowee avisan ahora de que no está sincronizado.`,
-    de_DE: `- Korrektur: Ein Absturz direkt nach dem Start von Blockchain neu indizieren verhindert den Start von Flowee nicht mehr.
-- Korrektur: Eine Minimale Weiterleitungsgebühr mit mehr als 8 Nachkommastellen verhindert den Start von Flowee nicht mehr.
-- Korrektur: Wenn Öffentliche Adresse bekanntgeben eingeschaltet ist, verhindert eine öffentliche IPv6-Adresse den Start von Flowee nicht mehr. IPv6-Peers unter Peers hinzufügen funktionieren jetzt auch.
-- Auf Chipnet warnen Mining-Pools, die dieses Flowee nutzen, jetzt, dass es nicht synchronisiert ist.`,
-    pl_PL: `- Poprawka: awaria tuż po uruchomieniu Przeindeksuj łańcuch bloków nie uniemożliwia już uruchomienia Flowee.
-- Poprawka: Minimalna opłata za przekazanie mająca więcej niż 8 miejsc po przecinku nie uniemożliwia już uruchomienia Flowee.
-- Poprawka: gdy włączono Ogłaszaj adres publiczny, publiczny adres IPv6 nie uniemożliwia już uruchomienia Flowee. Peery IPv6 w Dodaj peerów też już działają.
-- W sieci Chipnet pule wydobywcze korzystające z tego Flowee ostrzegają teraz, że nie jest zsynchronizowany.`,
-    fr_FR: `- Correction : un plantage juste après le lancement de Réindexer la chaîne de blocs n’empêche plus Flowee de démarrer.
-- Correction : des Frais de relais minimaux avec plus de 8 décimales n’empêchent plus Flowee de démarrer.
-- Correction : avec Annoncer une adresse publique activé, une adresse IPv6 publique n’empêche plus Flowee de démarrer. Les pairs IPv6 dans Ajouter des pairs fonctionnent désormais aussi.
-- Sur Chipnet, les pools de minage qui utilisent ce Flowee avertissent désormais qu’il n’est pas synchronisé.`,
+    en_US: `- Fix: a crash a few seconds after Flowee has come up during Reindex Blockchain no longer starts the whole reindex over. A Reindex Blockchain started while an earlier one is being checked is no longer lost.
+- Fix: an entry under Add Peers no longer reaches Flowee twice, so a peer you remove over RPC stays removed until the next start.
+- Minimum Relay Fee now takes at most 9223.37203685 BCH/kB. Flowee did not start with a much higher fee, and its fee check could overflow above this limit. A higher saved fee becomes the default.`,
+    es_ES: `- Corrección: si Flowee falla pocos segundos después de arrancar durante Reindexar la cadena de bloques, ya no vuelve a empezar toda la reindexación. Tampoco se pierde ya un Reindexar la cadena de bloques iniciado mientras se comprueba uno anterior.
+- Corrección: una entrada en Añadir pares ya no llega dos veces a Flowee, por lo que un par que quite por RPC sigue quitado hasta el siguiente arranque.
+- Comisión mínima de retransmisión admite ahora como máximo 9223.37203685 BCH/kB. Flowee no arrancaba con una comisión mucho más alta, y por encima de este límite su comprobación de comisiones podía desbordarse. Una comisión guardada más alta pasa al valor predeterminado.`,
+    de_DE: `- Korrektur: Stürzt Flowee während Blockchain neu indizieren wenige Sekunden nach dem Hochfahren ab, beginnt die Neuindizierung nicht mehr ganz von vorn. Ein Blockchain neu indizieren, das während der Prüfung eines früheren gestartet wird, geht nicht mehr verloren.
+- Korrektur: Ein Eintrag unter Peers hinzufügen kommt nicht mehr doppelt bei Flowee an. Ein Peer, den Sie über RPC entfernen, bleibt damit bis zum nächsten Start entfernt.
+- Minimale Weiterleitungsgebühr nimmt jetzt höchstens 9223.37203685 BCH/kB an. Mit einer viel höheren Gebühr startete Flowee nicht, und oberhalb dieser Grenze konnte seine Gebührenprüfung überlaufen. Eine höhere gespeicherte Gebühr wird zum Standardwert.`,
+    pl_PL: `- Poprawka: awaria Flowee kilka sekund po uruchomieniu w trakcie Przeindeksuj łańcuch bloków nie rozpoczyna już całego indeksowania od nowa. Przeindeksuj łańcuch bloków uruchomione podczas sprawdzania poprzedniego nie jest już tracone.
+- Poprawka: wpis w Dodaj peerów nie trafia już do Flowee dwa razy, więc peer usunięty przez RPC pozostaje usunięty do następnego uruchomienia.
+- Minimalna opłata za przekazanie przyjmuje teraz najwyżej 9223.37203685 BCH/kB. Przy znacznie wyższej opłacie Flowee się nie uruchamiało, a powyżej tej granicy jego kontrola opłat mogła się przepełnić. Wyższa zapisana opłata zmienia się na wartość domyślną.`,
+    fr_FR: `- Correction : un plantage quelques secondes après le démarrage de Flowee pendant Réindexer la chaîne de blocs ne fait plus recommencer toute la réindexation. Un Réindexer la chaîne de blocs lancé pendant la vérification du précédent n’est plus perdu.
+- Correction : une entrée dans Ajouter des pairs n’arrive plus deux fois à Flowee ; un pair retiré par RPC reste donc retiré jusqu’au prochain démarrage.
+- Frais de relais minimaux accepte désormais au plus 9223.37203685 BCH/kB. Flowee ne démarrait pas avec des frais beaucoup plus élevés, et au-delà de cette limite son contrôle des frais pouvait déborder. Des frais enregistrés plus élevés prennent la valeur par défaut.`,
   },
   migrations: {
     up: async ({ effects }) => {},
