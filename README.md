@@ -67,8 +67,8 @@ Two volumes: `main` holds the node, and `public` holds only what dependent servi
 | `blocks/`     | The node    | The block files                 |
 | `unspent/`    | The node    | The UTXO set                    |
 | `txindex/`    | The indexer | The transaction lookup database |
-| `flowee.conf` | Actions     | The node configuration          |
-| `store.json`  | Actions     | The package's own settings      |
+| `flowee.conf` | The package | The node configuration          |
+| `store.json`  | The package | The package's own settings      |
 | `.cookie`     | The node    | The per-run RPC credential      |
 
 **Each test network gets its own subdirectory**, as the node itself arranges — mainnet lives at the root. That is why switching networks does not mix chains, and why deleting one test network's data is a contained operation.
@@ -77,11 +77,11 @@ Two volumes: `main` holds the node, and `public` holds only what dependent servi
 
 Three models.
 
-| File          | Format | Modelled                | Written by              |
-| ------------- | ------ | ----------------------- | ----------------------- |
-| `flowee.conf` | INI    | Yes — `FileHelper.ini`  | Actions                 |
-| `store.json`  | JSON   | Yes — `FileHelper.json` | Actions                 |
-| `rpc.json`    | JSON   | Yes — `FileHelper.json` | Init, from `store.json` |
+| File          | Format | Modelled                | Written by                |
+| ------------- | ------ | ----------------------- | ------------------------- |
+| `flowee.conf` | INI    | Yes — `FileHelper.raw`  | Init and actions          |
+| `store.json`  | JSON   | Yes — `FileHelper.json` | Init, actions, and `main` |
+| `rpc.json`    | JSON   | Yes — `FileHelper.json` | Init, from `store.json`   |
 
 `flowee.conf` is the node's own configuration — network, peers, mempool policy, and the RPC credentials. The store holds what is not the node's: the selected network and the Tor switches.
 
@@ -89,7 +89,7 @@ Three models.
 
 **Credentials are hashed `rpcauth` entries, never a plaintext user and password**, and that is load-bearing rather than merely tidier. Leaving the password unset is what makes the node write a `.cookie` file — which is how this package's own command-line calls authenticate. Writing a plaintext password would break those _and_ cap the node at a single credential.
 
-**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies).
+**The advertised addresses are maintained for you**, from the interface, rather than typed in — with one hard exception described under [Dependencies](#dependencies). The package passes them as arguments. Peers under **Add Peers** go in `flowee.conf`, without quotes around bracketed IPv6 addresses.
 
 ## Dependencies
 
@@ -140,7 +140,7 @@ Chooses which chain the node runs on. Each has its own directory, so switching d
 
 #### Node Settings, Peer Settings, Mempool Settings
 
-The node's own knobs, split by subject.
+The node's own knobs, split by subject. The minimum relay fee must be positive and at most 9,223.37203685 BCH/kB to avoid overflow in the Hub's fee calculations. The package writes the fee rounded to 8 decimals (`0.00000050`, not `5e-7`). A saved fee that rounds to zero or exceeds the limit reads as unset.
 
 - **Cost:** the service restarts — the node reads its configuration only at start.
 
@@ -162,7 +162,7 @@ All three deletion actions report an error if the delete command fails. Transact
 
 #### Reindex
 
-Rebuilds the node's indexes from the block files. Hours of work.
+Rebuilds the node's indexes from the block files. Hours of work. The first successful RPC readiness probe acknowledges that launch's reindex request. Later launches omit `-reindex` unless a new request is pending; the Hub resumes unfinished work by itself.
 
 #### Delete Transaction Index
 
@@ -238,6 +238,7 @@ What the backup keeps is what the network cannot give back: the configuration an
 6. **The node's ports are pinned to the mainnet pair on every network**, deliberately.
 7. **The indexer is a second full pass** over the chain, and it reports only through its log.
 8. **Built from a git checkout of the source**, pinned by tag and commit; there is no upstream image to fall back on.
+9. **On Chipnet, the node stops at block 332,450.** Flowee 2026.05.2 has no rules for the upgrade that activated there on 15 November 2026 and refuses the next block with `bad-diffbits`. "Blockchain Sync" says so. A reindex stops at the same block, and after one the node can fail to start with a database error. Mainnet gets the same rules on 15 May 2027, so the package needs a newer Flowee release by then.
 
 ---
 

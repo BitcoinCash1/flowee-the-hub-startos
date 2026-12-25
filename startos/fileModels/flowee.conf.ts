@@ -1,4 +1,5 @@
 import { FileHelper, T, z } from '@start9labs/start-sdk'
+import { parse as parseIni, stringify as stringifyIni } from 'ini'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { apiPort } from '../utils'
@@ -53,7 +54,6 @@ export const shape = z.looseObject({
   maxconnections: iniNumber,
   addnode: iniStringArray,
   onlynet: iniStringArray,
-  externalip: iniStringArray,
   port: iniNumber,
   maxreceivebuffer: iniNumber,
   maxsendbuffer: iniNumber,
@@ -74,10 +74,12 @@ export const shape = z.looseObject({
   // Thin blocks
   'use-thinblocks': iniBoolean,
   'min-thin-peers': iniNumber,
-  // Keys the package must never leave in the file: the Tor arguments are
-  // passed on the command line, and apilisten is the name apibind had before
-  // upstream renamed it. Declaring them undefined is what removes them —
-  // whatever is on disk parses to undefined and the next write omits it.
+  // Keys the package must never leave in the file: the Tor arguments and
+  // externalip are passed on the command line, and apilisten is the name
+  // apibind had before upstream renamed it. Declaring them undefined is what
+  // removes them — whatever is on disk parses to undefined and the next write
+  // omits it.
+  externalip: z.undefined().optional().catch(undefined),
   proxy: z.undefined().optional().catch(undefined),
   onion: z.undefined().optional().catch(undefined),
   listenonion: z.undefined().optional().catch(undefined),
@@ -89,15 +91,25 @@ function stringifyPrimitives(a: unknown): unknown {
   if (a && typeof a === 'object') {
     if (Array.isArray(a)) return a.map(stringifyPrimitives)
     return Object.fromEntries(
-      Object.entries(a as Record<string, unknown>).map(([k, v]) => [
-        k,
-        stringifyPrimitives(v),
-      ]),
+      Object.entries(a as Record<string, unknown>)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, stringifyPrimitives(v)]),
     )
   } else if (typeof a === 'boolean') {
     return a ? 1 : 0
   }
   return a
+}
+
+const relayFeeDecimals = 8
+const minRelayFee = 10 ** -relayFeeDecimals
+// Flowee multiplies the relay fee for a 1 MB transaction by 10,000 in int64_t.
+const maxRelayFee = 9_223.37203685
+
+function formatRelayFee(fee: number | null | undefined): string | undefined {
+  if (fee == null || fee > maxRelayFee) return undefined
+  const amount = fee.toFixed(relayFeeDecimals)
+  return Number(amount) >= minRelayFee ? amount : undefined
 }
 
 const { InputSpec, Value, List } = sdk
@@ -245,15 +257,17 @@ export const fullConfigSpec = InputSpec.of({
   }),
   minrelaytxfee: Value.number({
     name: i18n('Minimum Relay Fee'),
-    description: i18n('Fee rate below which transactions are not relayed.'),
+    description: i18n(
+      'Fee rate below which transactions are not relayed. Must be above 0; Flowee refuses to start with 0.',
+    ),
     required: false,
     default: null,
-    min: 0,
-    max: null,
+    min: minRelayFee,
+    max: maxRelayFee,
     integer: false,
     units: 'BCH/kB',
     placeholder: '0.00001',
-    step: 0.000001,
+    step: minRelayFee,
   }),
   mempoolexpiry: Value.number({
     name: i18n('Mempool Expiry'),
@@ -326,6 +340,8 @@ function fileToForm(
     ALL_ONLYNETS.includes(n as OnlynetKey),
   )
 
+  const relayFee = formatRelayFee(minrelaytxfee)
+
   return {
     raw: input,
     rest,
@@ -336,7 +352,7 @@ function fileToForm(
     maxreceivebuffer,
     maxsendbuffer,
     maxmempool,
-    minrelaytxfee,
+    minrelaytxfee: relayFee === undefined ? undefined : Number(relayFee),
     mempoolexpiry,
     maxorphantx,
     blocksizeacceptlimit,
@@ -375,15 +391,9 @@ function formToFile(
     ...raw,
     rpcuser: undefined,
     rpcpassword: undefined,
-    // Both are owned elsewhere — rpcauth by the credential actions, externalip
-    // by watchHosts — and only pass through here, but a partial `raw` types
-    // their entries as possibly absent. An onion address is dropped on the way
-    // through: the Hub's parser predates v3, and one in externalip fails
-    // validation and aborts startup.
+    // Owned by the credential actions and only passes through here, but a
+    // partial `raw` types its entries as possibly absent.
     rpcauth: raw?.rpcauth?.filter((a): a is string => !!a),
-    externalip: raw?.externalip?.filter(
-      (a): a is string => !!a && !a.includes('.onion'),
-    ),
     server: true,
     listen: true,
     rpcbind: '0.0.0.0',
@@ -417,13 +427,29 @@ function formToFile(
   }
 }
 
-export const floweeConfFile = FileHelper.ini(
+const iniOptions = { bracketedArray: false }
+const bracketedIpv6Peer = /^\[[\da-f:.]+(?:%[\w.-]+)?\](?::\d+)?$/i
+
+function stringifyAddnode(peer: string): string {
+  // Flowee does not unquote bracketed IPv6 addresses.
+  return bracketedIpv6Peer.exec(peer)?.[0] === peer
+    ? `addnode=${peer}\n`
+    : stringifyIni({ addnode: peer }, iniOptions)
+}
+
+export const floweeConfFile = FileHelper.raw<typeof fullConfigSpec._PARTIAL>(
   { base: sdk.volumes.main, subpath: '/flowee.conf' },
-  fullConfigSpec.partialValidator,
-  { bracketedArray: false },
-  {
-    onRead: (a) => fileToForm(shape.parse(a)),
-    onWrite: (a) =>
-      stringifyPrimitives(formToFile(a)) as Record<string, unknown>,
+  (input) => {
+    const { addnode, minrelaytxfee, ...conf } = formToFile(input)
+    const settings = stringifyPrimitives({
+      ...conf,
+      minrelaytxfee: formatRelayFee(minrelaytxfee),
+    }) as Record<string, unknown>
+    return (
+      (addnode ?? []).map(stringifyAddnode).join('') +
+      stringifyIni(settings, iniOptions)
+    )
   },
+  (source) => fileToForm(shape.parse(parseIni(source, iniOptions))),
+  (input) => fullConfigSpec.partialValidator.parse(input),
 )

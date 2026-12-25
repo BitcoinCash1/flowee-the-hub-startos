@@ -12,6 +12,8 @@ import {
   mainMounts,
   networkDir,
   networkFlag,
+  peerHostId,
+  peerInterfaceId,
   peerPort,
   rootDir,
   rpcPort,
@@ -22,6 +24,13 @@ import {
  * `AppDataLocation` for organization "flowee", application "indexer".
  */
 const indexerLog = '/root/.local/share/flowee/indexer/indexer.log'
+
+/**
+ * The last chipnet block Flowee 2026.05.2 accepts. The rules of the network's
+ * 15 November 2026 upgrade apply from the next one on, and this version does
+ * not have them, so it stops here for good.
+ */
+const lastChipnetBlock = 332_450
 
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
@@ -37,22 +46,26 @@ export const main = sdk.setupMain(async ({ effects }) => {
       network: s.network,
       torProxyAll: s.torProxyAll,
       torIsolation: s.torIsolation,
+      advertiseClearnetInbound: s.advertiseClearnetInbound,
     }))
     .const(effects)
   if (!settings) throw new Error('No store')
-  const { network, torProxyAll, torIsolation } = settings
+  const { network, torProxyAll, torIsolation, advertiseClearnetInbound } =
+    settings
 
-  const flags = await storeJson
-    .read((s) => ({ reindex: s.reindex, fullySynced: s.fullySynced }))
+  const startup = await storeJson
+    .read((s) => ({ network: s.network, reindex: s.reindex }))
     .once()
-  if (!flags) throw new Error('No store')
+  if (!startup) throw new Error('No store')
+  let pendingReindex =
+    startup.network === network && startup.reindex
+      ? { request: startup.reindex, started: false }
+      : null
 
-  const conf = await floweeConfFile.read().const(effects)
-  if (!conf) throw new Error('No flowee.conf')
+  if (!(await floweeConfFile.read().const(effects)))
+    throw new Error('No flowee.conf')
 
   const netFlag = networkFlag[network]
-
-  if (flags.reindex) await storeJson.merge(effects, { reindex: false })
 
   // Tor SOCKS over the bridge; an absent tor is just a refused connection. Only
   // the port is watched: the bridge host differs between the tor binding and
@@ -82,6 +95,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
     return { cancel: false }
   })
 
+  // The public addresses peers could dial. Onion addresses are deliberately
+  // absent: the hub understands only v2 onions and refuses to start if it is
+  // handed a v3 one.
+  const externalip = advertiseClearnetInbound
+    ? ((await sdk.host
+        .getOwn(effects, peerHostId, (host) =>
+          Object.values(host?.bindings ?? {})
+            .flatMap((b) => Object.values(b.interfaces))
+            .find((i) => i.id === peerInterfaceId)
+            ?.addressInfo.public.filter({ kind: 'ip' })
+            .format(),
+        )
+        .const()) ?? [])
+    : []
+
   const hubArgs = [
     `-conf=${rootDir}/flowee.conf`,
     `-datadir=${rootDir}`,
@@ -90,7 +118,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     `-proxyrandomize=${torIsolation ? 1 : 0}`,
     ...(torProxyAll ? [`-proxy=${torSocks}`] : []),
     ...(netFlag ? [netFlag] : []),
-    ...(flags.reindex ? ['-reindex'] : []),
+    ...externalip.map((ip) => `-externalip=${ip}`),
   ]
 
   const nodeSub = sdk.SubContainer.of(
@@ -100,11 +128,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
     'flowee-sub',
   )
 
-  const rpcCall = (method: string, ...params: string[]) =>
-    nodeSub.exec([...hubCliArgs(network), method, ...params])
+  const rpcCall = (method: string, abort?: AbortSignal) =>
+    nodeSub.exec([...hubCliArgs(network), method], { abort })
 
-  const getBlockchainInfo = async (): Promise<GetBlockchainInfo | null> => {
-    const res = await rpcCall('getblockchaininfo')
+  const getBlockchainInfo = async (
+    signal?: AbortSignal,
+  ): Promise<GetBlockchainInfo | null> => {
+    const res = await rpcCall('getblockchaininfo', signal)
     if (res.exitCode !== 0) return null
     try {
       return JSON.parse(res.stdout.toString())
@@ -113,7 +143,34 @@ export const main = sdk.setupMain(async ({ effects }) => {
     }
   }
 
-  const externalip = conf.raw?.externalip ?? []
+  const recordSyncStatus = async (
+    fullySynced: boolean,
+    signal: AbortSignal,
+  ) => {
+    let notify = false
+    await storeJson.update(effects, (current) => {
+      if (
+        signal.aborted ||
+        current?.network !== network ||
+        current.reindex ||
+        current.fullySynced === fullySynced
+      ) {
+        return null
+      }
+      notify = fullySynced
+      return { ...current, fullySynced }
+    })
+    if (notify && !signal.aborted) {
+      // Notification delivery never gates the sync check.
+      void sdk.notification
+        .create(effects, {
+          level: 'success',
+          title: i18n('Sync Complete'),
+          message: i18n('The blockchain is fully synced.'),
+        })
+        .catch(console.error)
+    }
+  }
 
   /**
    * ======================== Daemons ========================
@@ -133,21 +190,49 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: nodeSub,
       exec: {
-        command: ['hub', ...hubArgs],
+        // Read again on every launch. With `fn`, a stop that arrives while the
+        // SDK launches the hub would not reach it.
+        get command(): [string, ...string[]] {
+          return [
+            'hub',
+            ...hubArgs,
+            ...(pendingReindex && !pendingReindex.started ? ['-reindex'] : []),
+          ]
+        },
         sigtermTimeout: 300_000,
       },
       ready: {
         display: 'RPC',
-        fn: async () =>
-          (await getBlockchainInfo())
-            ? {
-                message: i18n('The Flowee RPC interface is ready'),
-                result: 'success',
+        fn: async (signal) => {
+          if (!(await getBlockchainInfo(signal)) || signal.aborted) {
+            return {
+              message: i18n('The Flowee RPC interface is not ready'),
+              result: 'starting',
+            }
+          }
+
+          // The Hub resumes an unfinished reindex after RPC warmup.
+          if (pendingReindex) {
+            const { request } = pendingReindex
+            pendingReindex.started = true
+            await storeJson.update(effects, (current) => {
+              if (
+                signal.aborted ||
+                current?.network !== network ||
+                current.reindex !== request
+              ) {
+                return null
               }
-            : {
-                message: i18n('The Flowee RPC interface is not ready'),
-                result: 'starting',
-              },
+              return { ...current, reindex: false }
+            })
+            if (!signal.aborted) pendingReindex = null
+          }
+
+          return {
+            message: i18n('The Flowee RPC interface is ready'),
+            result: 'success',
+          }
+        },
       },
       requires: ['nocow'],
     })
@@ -165,14 +250,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addHealthCheck('sync-progress', {
       ready: {
         display: i18n('Blockchain Sync'),
-        trigger: sdk.trigger.statusTrigger(30_000, {
-          starting: 5_000,
-          failure: 5_000,
-        }),
-        fn: async () => {
-          const info = await getBlockchainInfo()
-          if (!info)
+        trigger: sdk.trigger.statusTrigger(30_000, { starting: 5_000 }),
+        fn: async (signal) => {
+          const info = await getBlockchainInfo(signal)
+          if (!info || signal.aborted)
             return { message: i18n('Waiting for the node'), result: 'starting' }
+
+          // A local miner can extend a branch incompatible with Chipnet.
+          if (network === 'chipnet' && info.blocks >= lastChipnetBlock) {
+            await recordSyncStatus(false, signal)
+            return {
+              message: i18n(
+                'Stopped at block ${height}: this Flowee version does not have the rules that Chipnet uses from the next block on. A reindex does not help.',
+                { height: String(lastChipnetBlock) },
+              ),
+              result: 'failure',
+            }
+          }
 
           const percentage = (info.verificationprogress * 100).toFixed(2)
 
@@ -192,6 +286,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             }
           }
 
+          await recordSyncStatus(true, signal)
           return {
             message: i18n('Flowee is fully synced'),
             result: 'success',
@@ -199,26 +294,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
         },
       },
       requires: ['primary'],
-    })
-    .addOneshot('synced-true', {
-      subcontainer: null,
-      exec: {
-        fn: async () => {
-          if (!flags.fullySynced) {
-            await sdk.notification.create(effects, {
-              level: 'success',
-              title: i18n('Sync Complete'),
-              message: i18n('The blockchain is fully synced.'),
-            })
-            await storeJson.merge(effects, { fullySynced: true })
-            // Keep the in-memory copy honest so a sync-progress dip and
-            // recovery within this run does not re-fire the notification.
-            flags.fullySynced = true
-          }
-          return null
-        },
-      },
-      requires: ['sync-progress'],
     })
     .addHealthCheck('peer-connections', {
       ready: {
@@ -280,7 +355,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         display: i18n('Clearnet'),
         fn: () => ({
           result: 'success',
-          message: externalip.some((ip) => !!ip)
+          message: externalip.length
             ? i18n('Inbound and outbound connections')
             : i18n(
                 'Outbound only. Advertise a public address to enable inbound.',

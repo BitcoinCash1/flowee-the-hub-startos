@@ -53,10 +53,12 @@ export const networkConfig = sdk.Action.withInput(
       }
     }
 
-    // main watches the network, so the merge is what restarts the node.
+    // main watches the network, so the merge is what restarts the node. A
+    // pending reindex was meant for the network we leave.
     await storeJson.merge(effects, {
       network: input.network,
       fullySynced: false,
+      reindex: false,
     })
 
     return {

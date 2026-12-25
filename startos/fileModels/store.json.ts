@@ -4,7 +4,8 @@ import { NETWORKS } from '../utils'
 
 export const shape = z.looseObject({
   network: z.enum(NETWORKS).catch('mainnet'),
-  reindex: z.boolean().catch(false),
+  // True is a pending request written by older releases.
+  reindex: z.union([z.boolean(), z.uuid()]).catch(false),
   fullySynced: z.boolean().catch(false),
   torProxyAll: z.boolean().catch(false),
   torIsolation: z.boolean().catch(true),

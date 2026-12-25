@@ -54,7 +54,7 @@ export const deleteRpcCredentials = sdk.Action.withInput(
       version: '1',
       title: i18n('Credentials Deleted'),
       message: i18n(
-        'Restart Flowee to stop accepting the deleted credentials.',
+        'If Flowee is running, it restarts by itself and then refuses the deleted credentials.',
       ),
       result: null,
     }
